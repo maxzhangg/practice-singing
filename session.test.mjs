@@ -37,7 +37,7 @@ Object.assign(globalThis,{
  }
 })
 Object.defineProperty(globalThis,'navigator',{value:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[]})}},configurable:true})
-await import('./app.mjs')
+const {validateBackup}=await import('./app.mjs')
 els.range.onclick()
 for(tone of [54,46,62]){
  await els.sample.onclick()
@@ -63,6 +63,9 @@ const log=JSON.parse(localStorage.pitchHistory)
 assert.equal(log.filter(r=>r.daily).length,6)
 assert.equal(log.filter(r=>Number.isInteger(r.drillAfter)).length,2)
 assert.equal(log[0].nextLevels.length,4)
+const backup={format:'pitchroom-1',history:log,range:JSON.parse(localStorage.pitchRange),base:60,volume:.7,lesson:''}
+assert.deepEqual(validateBackup(JSON.parse(JSON.stringify(backup))),backup)
+assert.throws(()=>validateBackup({...backup,history:[log[0]]}))
 els.start.onclick()
 assert.match(els.title.textContent,/加练/)
 console.log('Synthetic microphone calibration, six main tasks, two corrections and recap passed')

@@ -11,10 +11,10 @@ const server=http.createServer((req,res)=>{
   return res.writeHead(204,{'Connection':'close','Cache-Control':'no-store'}).end()
  }
  const file=req.url==='/'?'index.html':req.url.slice(1)
- if(!/^(index\.html|style\.css|app\.mjs|pitch\.mjs|piano\/[A-G]s?[2-5]\.mp3)$/.test(file))return res.writeHead(404).end()
+ if(!/^(index\.html|style\.css|app\.mjs|pitch\.mjs|manifest\.webmanifest|icon-(180|192|512)\.png|piano\/[A-G]s?[2-5]\.mp3)$/.test(file))return res.writeHead(404).end()
  fs.readFile(path.join(__dirname,file),(err,data)=>{
  if(err)return res.writeHead(404).end()
- res.writeHead(200,{'Content-Type':{'.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript'}[path.extname(file)],'Cache-Control':'no-cache','X-Frame-Options':'DENY'})
+ res.writeHead(200,{'Content-Type':{'.webmanifest':'application/manifest+json','.png':'image/png','.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript'}[path.extname(file)],'Cache-Control':'no-cache','X-Frame-Options':'DENY'})
  res.end(data)
  })
 })

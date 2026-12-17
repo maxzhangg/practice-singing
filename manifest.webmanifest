@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Pitchroom 音准练习室",
+  "short_name": "Pitchroom",
+  "lang": "zh-CN",
+  "description": "钢琴示范、实时音高反馈与每日音准训练",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#191827",
+  "theme_color": "#674acb",
+  "icons": [
+    {"src":"./icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"./icon-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}

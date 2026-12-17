@@ -191,6 +191,39 @@ export function correctiveTask(task,per,frames){
  return target([task.notes[bad-1],n],'第 '+(bad+1)+' 音'+direction+'，放慢练这两个音。')
 }
 
+export function validateBackup(data){
+ const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
+ const check=ok=>{if(!ok)throw Error('备份格式不正确')}
+ check(data?.format==='pitchroom-1'&&Array.isArray(data.history))
+ const {range,base,volume,lesson}=data
+ check(!range||(int(range.low,39,81)&&int(range.high,range.low+4,81)&&int(range.center,range.low+1,range.high-1)))
+ check(int(base,45,81)&&Number.isFinite(volume)&&volume>=0&&volume<=1)
+ check(typeof lesson==='string'&&/^([0-7]-[0-4]-\d{1,2})?$/.test(lesson))
+ const slots=new Map()
+ for(const r of [...data.history].reverse()){
+  check(typeof r.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&int(r.mode,0,3)&&int(r.percent,0,100))
+  if(r.slot!=null){
+   check(r.daily===true&&int(r.slot,0,5)&&Array.isArray(r.item)&&r.item.length===3)
+   const [l,u,q]=r.item
+   check(int(l,0,7)&&int(u,0,4)&&u===r.unit&&int(q,0,courses[l].lessons[u].tasks.length-1))
+   const expected=slots.get(r.date)??0
+   check(r.slot===expected)
+   slots.set(r.date,expected+1)
+  }
+  if(r.nextStage!=null)check(int(r.nextStage,0,7))
+  if(r.nextLevels!=null)check(Array.isArray(r.nextLevels)&&r.nextLevels.length===4&&r.nextLevels.every(v=>int(v,0,7)))
+  if(r.hits)check(Array.isArray(r.hits)&&r.hits.length<=32&&r.hits.every(n=>int(n,39,81)))
+  if(r.base!=null)check(int(r.base,20,100))
+  if(r.correction){
+   const t=r.correction
+   check(['hold','phrase'].includes(t.kind)&&Array.isArray(t.notes)&&int(t.notes.length,1,3)&&t.notes.every(n=>int(n,-24,24)))
+   check(!t.seconds||int(t.seconds,1,8))
+   t.demo=t.notes.map(n=>[n])
+  }
+ }
+ return data
+}
+
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id)
 const types=['单音音准','长音稳定性','音阶上下行','音程']
@@ -211,7 +244,18 @@ const options=(el,items)=>el.replaceChildren(...items.map(([txt,v])=>new Option(
 const root=$('root'),pattern=$('pattern'),tempo=$('tempo'),canvas=document.querySelector('canvas'),g=canvas.getContext('2d')
 const msg=t=>$('message').textContent=t
 const day=()=>new Date().toLocaleDateString('sv-SE')
+const localServer=!window.location||['127.0.0.1:47831','localhost:47831'].includes(window.location.host)
+let logDB
+if(!localServer){
+ const pwa=await import('./pwa.mjs')
+ try{logDB=await pwa.openLog()}catch{console.warn('IndexedDB 不可用，改用浏览器本地存储')}
+}
 let history=JSON.parse(localStorage.pitchHistory||'[]'),volume=Number(localStorage.pianoVolume||.7)
+if(logDB){
+ const stored=await logDB.read()
+ if(!stored.length&&history.length)await logDB.save(history)
+ else history=stored
+}
 let mode=2,daily=false,base=Number(localStorage.pitchBase||60),notes=[],frames=[],pos=-1,phase='',token=0
 let context,stream,analyser,buffer,sources=[],raf,beat
 const cache=new Map()
@@ -383,7 +427,7 @@ function showPlan(){
  $('range').textContent=profile?(profile.estimated?'估计 ':'音域 ')+name(profile.low)+'–'+name(profile.high):'校准音域'
 }
 function openDaily(practice=false){
- history=JSON.parse(localStorage.pitchHistory||'[]')
+ if(!logDB)history=JSON.parse(localStorage.pitchHistory||'[]')
  plan=dailyPlan(history,day())
  idx=plan.rows.length
  extraPractice=plan.done&&practice
@@ -655,7 +699,7 @@ const sampleKey=n=>clamp(Math.round(n/3)*3,45,81)
 async function load(n){
  const key=sampleKey(n)
  if(!cache.has(key)){
- const resp=await fetch('/piano/'+name(key).replace('♯','s')+'.mp3')
+ const resp=await fetch('./piano/'+name(key).replace('♯','s')+'.mp3')
  if(!resp.ok)throw Error('sample')
  cache.set(key,await context.decodeAudioData(await resp.arrayBuffer()))
  }
@@ -739,7 +783,7 @@ $('answer').onclick=()=>{
  if(daily&&!drill&&!extraPractice&&(task().kind==='jump'||task().demo.some(row=>row.length>1)))sessionStorage.hintedTask=day()+'-'+idx
  run(false,true)
 }
-function finish(){
+async function finish(){
  const {per,percent}=score(notes,frames,mode===1)
  $('live').textContent=''
  if(!per.some(v=>v.coverage>.25)){msg('没有检测到足够的人声，请靠近麦克风重试。本次不计分。');return}
@@ -760,7 +804,11 @@ function finish(){
  msg((notes.length>1&&percent===100?'全部命中！':('第 '+(i+1)+' 音 '+name(notes[i])+' '+feedback))+(mode===1?' · 波动 '+v.spread+' 音分 · 持续率 '+Math.round(v.coverage*100)+'%':''))
  const exam=course&&!daily&&$('exam').checked
  const label=course?'L'+(level+1)+' '+courses[level].lessons[lesson].title+' 第'+(question+1)+'题 '+(exam?'测验':'练习'):name(notes[0])+' '+pattern.selectedOptions[0].text
- history=JSON.parse(localStorage.pitchHistory||'[]')
+ const attempt=token
+ if(logDB){
+  history=await logDB.read()
+  if(attempt!==token)return
+ }else history=JSON.parse(localStorage.pitchHistory||'[]')
  const scored=daily&&!extraPractice&&!drill
  if(daily&&!extraPractice&&(day()!==plan.date||today()!==idx||Boolean(drill)!==Boolean(dailyPlan(history,day()).pending))){
  openDaily()
@@ -785,7 +833,12 @@ function finish(){
  if(plan.done)result.nextLevels=plan.nextLevels
  }
  if(exam&&percent>=80)cleared.add(keyAt())
- localStorage.pitchHistory=JSON.stringify(history)
+ try{
+  if(logDB){
+   await logDB.save(history)
+   if(attempt!==token)return
+  }else localStorage.pitchHistory=JSON.stringify(history)
+ }catch{msg('无法保存本次成绩，请先导出备份并检查设备空间。');return}
  if(daily){
  if(extraPractice)return
  showPlan()
@@ -829,6 +882,39 @@ $('more').onclick=()=>{
 $('close').onclick=()=>dialog.close()
 $('history').onclick=()=>{
  $('detail').innerHTML='<h2>练习记录</h2><p>今日完成 '+today()+' 道每日训练</p>'
+ const download=document.createElement('button'),restore=document.createElement('button'),file=document.createElement('input')
+ download.textContent='导出备份'
+ restore.textContent='导入备份'
+ download.onclick=()=>{
+  const data={format:'pitchroom-1',history,range:calibration,base,volume,lesson:localStorage.pitchLesson||''}
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+  link.download='Pitchroom-'+day()+'.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ }
+ file.type='file'
+ file.accept='.json,application/json'
+ restore.onclick=()=>file.click()
+ file.onchange=async()=>{
+  const selected=file.files[0]
+  if(!selected)return
+  try{
+   const data=validateBackup(JSON.parse(await selected.text()))
+   if(!confirm('备份包含 '+data.history.length+' 条记录。导入将替换本机当前的 '+history.length+' 条记录和音域设置，建议先导出备份。确定导入？'))return
+   stop()
+   if(logDB)await logDB.save(data.history)
+   else localStorage.pitchHistory=JSON.stringify(data.history)
+   localStorage.pitchRange=JSON.stringify(data.range??null)
+   localStorage.pitchBase=data.base
+   localStorage.pianoVolume=data.volume
+   localStorage.pitchLesson=data.lesson
+   sessionStorage.removeItem('hintedTask')
+   location.reload()
+  }catch{alert('导入失败，请检查备份文件和浏览器存储空间。')}
+  finally{file.value=''}
+ }
+ $('detail').append(download,restore)
  for(const h of history.slice(0,30)){
  const p=document.createElement('p')
  p.textContent=h.date+' · '+types[h.mode]+' '+h.label+' · '+h.percent+'%　'+h.feedback
@@ -848,6 +934,7 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&daily&&day()!==plan.date)openDaily()
 })
+if(localServer){
 let exited=false
 function endSession(){
  if(exited)return
@@ -873,6 +960,7 @@ $('exit').onclick=async()=>{
  }
  endSession()
  localStorage.pitchroomExit=String(Date.now())
+}
 }
 openDaily()
 }
