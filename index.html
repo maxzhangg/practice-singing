@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pitchroom · 音准练习室</title><link rel="stylesheet" href="/style.css">
+<header><div><strong><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#674acb"/><path d="M9 19v4m5-11v16m6-20v24m6-18v12m5-9v6" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>Pitchroom</strong>
+<nav><button id="daily" class="on">每日训练</button><button id="free">基础训练</button><button id="course">课程库</button></nav>
+<div class="utilities"><span id="mic">●　麦克风未开启</span><button id="more">更多</button><button id="exit" title="退出练习室并关闭本地服务">退出</button></div></div></header>
+<main><section class="top"><div><h1 id="heading">基础训练</h1><span id="intro">选择一项练习，听完钢琴示范后跟唱。</span></div><button id="history">练习记录　↗</button></section>
+<div class="layout"><aside id="list"></aside>
+<section id="plan" hidden>
+<div class="row"><h2 id="stageName"></h2><span id="planCount"></span></div>
+<progress id="dayBar" max="6" value="0" aria-label="今日完成题数"></progress>
+<ol id="route"></ol>
+<p id="decision"></p>
+<button id="summary">训练详情</button>
+<button id="range" title="校准或更新舒适音域">校准音域</button>
+</section>
+<section id="syllabus" hidden>
+<div class="row"><label>选择级别<select id="level"></select></label><button id="catalog">目录</button></div>
+<p id="goal"></p><div id="lessons"></div>
+<select id="lessonPicker" aria-label="选择课程"></select>
+<button id="resume">继续未达标题目 →</button><button id="source">课程依据与评分</button>
+</section>
+<article id="session">
+<div id="recap" hidden></div>
+<div class="row"><h2 id="title"></h2><span id="progress"></span></div>
+<section id="guide" hidden><p id="tip"></p></section>
+<div id="controls">
+<div id="questions" hidden><div id="tasks"></div><select id="taskPicker" aria-label="选择题目"></select></div>
+<label><span id="rootText">起音</span><select id="root"></select></label><label id="typeLabel">音型<select id="pattern"></select></label><label>速度<select id="tempo"></select></label><label id="examLabel" hidden><input id="exam" type="checkbox">独立测验</label></div>
+<section id="cueBar" hidden><div id="cue"></div><button id="answer">听目标音</button></section>
+<div class="row legend"><div><b></b> 目标音高　<i></i> 我的音高</div><output id="live"></output></div>
+<canvas></canvas>
+<div id="message" role="status"></div>
+<div id="review" hidden></div>
+<div class="actions"><button id="listen">▷　试听钢琴</button><button id="start">开始练习</button><button id="next">下一题　→</button></div>
+</article></div>
+<footer>建议佩戴耳机 · 声音仅在本机分析，不保存录音　<button id="credits">钢琴音源与设置</button></footer>
+</main>
+<dialog><button id="close">关闭</button><div id="detail"></div></dialog>
+<dialog id="rangeDialog">
+<button id="rangeClose">关闭</button><h2>舒适音域</h2>
+<p>依次采集自然音、低音、高音。选轻松唱出的音即可。只保留三个音高，应用会用它们为每日训练自动选调。</p>
+<p id="rangePrompt"></p><p id="rangeRead" role="status"></p>
+<button id="sample">采集</button> <button id="rangeReset">恢复自动估计</button>
+</dialog>
+<script type="module" src="/app.mjs"></script></html>
